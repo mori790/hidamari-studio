@@ -194,7 +194,7 @@ const openWork = safe(async f => { if (!loaded) throw Error('読み込みが終�
     const rows = {}; for (const k of await idb.keys()) if (k.startsWith('work/')) rows[k.slice(5)] = await idb.get(k);
     const old = rows.base.cues; d.cues.forEach((c, n) => { const e = rows['cue-' + n]; if (e && old[n] && e.shot === old[n].shot) e.shot = c.shot }); rows.base = { meta: d.meta, cues: d.cues.map((c, n) => ({ n, scene: c.scene || '', who: c.who, text: c.text, shot: c.shot, ...(c.st && { st: c.st }) })) };
     await idb.swap(rows); location.reload(); return }
-  if (S.meta && !confirm('いま開いている作品を、選んだファイルの内容に置き換えます。残したい変更があれば、先に「作品を保存」を押してください。置き換えますか？')) return;
+  if (S.meta && S.meta.name !== 'mihon' && !confirm('いま開いている作品を、選んだファイルの内容に置き換えます。残したい変更があれば、先に「作品を保存」を押してください。置き換えますか？')) return;
   flush(); await Promise.all(Object.values(queue)); const pics = {}; for (const [i, u] of Object.entries(d.img || {})) if (im[i] && /^data:image\/(jpeg|png);base64,/.test(u)) pics[i] = new Blob([Uint8Array.from(atob(u.split(',')[1]), c => c.charCodeAt(0))], { type: u.slice(5, u.indexOf(';')) });
   const cues = d.cues.map((c, n) => ({ n, scene: c.scene || '', who: c.who, text: c.text, shot: c.shot, ...(c.st && { st: c.st }) })), rows = { read: d.read || {}, cfg: d.cfg || {}, crops: d.crops || {}, own: d.own || {} };
   if (db) { if (d.meta.name !== S.meta.name) throw Error('このページでは、別の話の作品ファイルは開けません。'); const jobs = Object.entries(rows).map(([k, v]) => put(k, v)); for (const c of cues) if (S.cues[c.n]) jobs.push(put('cue-' + c.n, { who: c.who, text: c.text, shot: c.shot, ...(c.st && { st: c.st }) })); for (const [i, b] of Object.entries(pics)) jobs.push(put('img-' + i, (await assets.upload(b)).id)); await Promise.all(jobs) }
@@ -209,7 +209,7 @@ $('#go').onclick = start(); $('#pv').onclick = start(12); $('#stop').onclick = (
   if (!base) { $('#prog').textContent = ''; $('#empty').hidden = false; $('#bk').hidden = $('#rs').hidden = true; return }
   const meta = S.meta = base.meta; S.cues = base.cues; S.read = rows.read || rd; S.crops = rows.crops || {}; S.own = rows.own || {}; S.cfg = { ...S.cfg, ...meta.cfg, ...rows.cfg };
   S.cues.forEach(c => Object.assign(c, rows['cue-' + c.n] || {})); seed.forEach(i => S.have[i] = `img/${i}.jpg`); for (const i of ids()) { const v = rows['img-' + i]; if (v) S.have[i] = v instanceof Blob ? URL.createObjectURL(v) : '/_blob/' + v }
-  $('nav').hidden = false;
+  $('nav').hidden = false; if (meta.name === 'mihon' && location.hash === '#mihon') { history.replaceState(null, '', location.pathname); $('#sample').click(); return } // 見本を最新に
   $('#who').replaceChildren(...people().map(w => el('option', { textContent: w }))); $('#im').replaceChildren(...ids().filter(i => i !== '00').map(i => el('option', { value: i, textContent: `${i} ${meta.images[i].t}` })));
   for (const k of ['speed', 'gap', 'sgap']) $('#' + k).value = S.cfg[k]; $('#read').value = Object.entries(S.read).map(x => x.join('=')).join('\n'); cards(); list(); tab('img'); loadSrc(); connect(); if (!db) navigator.storage?.persist?.();
 } catch (e) { $('#prog').textContent = ''; msg(e.message) } })();
