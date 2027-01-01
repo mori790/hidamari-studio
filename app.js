@@ -5,8 +5,9 @@ const $ = s => document.querySelector(s), W = 1920, H = 1080, FPS = 24, SR = 480
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e };
 const CROP = { W: [.5, .5, 1], L: [.28, .38, 1.7], R: [.72, .38, 1.7], C: [.5, .45, 1.5] };
 const VNAME = { 8: '春日部つむぎ（ノーマル）', 10: '雨晴はう（ノーマル）', 11: '玄野武宏（ノーマル）', 12: '白上虎太郎（ふつう）', 13: '青山龍星（ノーマル）', 16: '九州そら（ノーマル）', 20: 'もち子さん（ノーマル）', 21: '剣崎雌雄（ノーマル）', 27: '後鬼（人間ver.）', 42: 'ちび式じい（ノーマル）' };
-const DEF = { speed: 1.25, gap: .55, sgap: 1.3, same: {}, pitch: {}, voice: {} }; // 人物ごとの声は作品ファイルに入れる
+const DEF = { speed: 1.25, gap: .55, sgap: 1.3, same: {}, pitch: {}, voice: {}, rate: {} }; // 人物ごとの声は作品ファイルに入れる
 const FONT = s => `800 ${s}px "Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",sans-serif`;
+const MALE = new Set([11, 39, 40, 41, 12, 32, 33, 34, 35, 13, 81, 82, 83, 84, 85, 86, 21, 42, 51, 52, 53]); // 男声は最初から少しゆっくり
 let S = { cues: [], meta: null, have: {}, crops: {}, cfg: structuredClone(DEF), read: {} }, cur = 0, pick = null, speakers = null, live = false, out = null, abort = false;
 
 // ---------- 保存 ----------
@@ -59,12 +60,12 @@ async function draw(x, c, text) { const p = await picture(c.shot.slice(0, 2)); x
 
 // ---------- 声 ----------
 let ac; const actx = () => ac ||= new AudioContext({ sampleRate: SR });
-const voiceOf = c => { const w = S.cfg.same[c.who] || c.who; return { id: S.cfg.voice[w] ?? 16, pitch: +(S.cfg.pitch[w] || 0) } };
-const keyOf = c => { const v = voiceOf(c); return 'vv/' + JSON.stringify([v.id, v.pitch, +S.cfg.speed, reading(c.text)]) };
+const voiceOf = c => { const w = S.cfg.same[c.who] || c.who, id = S.cfg.voice[w] ?? 16; return { id, pitch: +(S.cfg.pitch[w] || 0), speed: +(S.cfg.rate[w] ?? (MALE.has(id) ? (S.cfg.speed * .84).toFixed(2) : S.cfg.speed)) } };
+const keyOf = c => { const v = voiceOf(c); return 'vv/' + JSON.stringify([v.id, v.pitch, v.speed, reading(c.text)]) };
 const wavKey = c => 'wav/' + c.n + '/' + c.text;
 async function synth(c) { const v = voiceOf(c), k = 2 ** (v.pitch / 12), t = reading(c.text);
   const q = await fetch(`${VV}/audio_query?text=${encodeURIComponent(t)}&speaker=${v.id}`, { method: 'POST' }); if (!q.ok) throw Error('VOICEVOXが読み方を返しませんでした'); const j = await q.json();
-  j.speedScale = S.cfg.speed / k; j.prePhonemeLength = j.postPhonemeLength = .05; // kの分は再生速度で戻る
+  j.speedScale = v.speed / k; j.prePhonemeLength = j.postPhonemeLength = .05; // kの分は再生速度で戻る
   const r = await fetch(`${VV}/synthesis?speaker=${v.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) }); if (!r.ok) throw Error('VOICEVOXで声を作れませんでした'); return r.blob() }
 async function blobFor(c, make) { let b = await idb.get(keyOf(c)); if (b) return { b, rate: 2 ** (voiceOf(c).pitch / 12) }; if (make && live) { b = await synth(c); await idb.set(keyOf(c), b); return { b, rate: 2 ** (voiceOf(c).pitch / 12) } } b = await idb.get(wavKey(c)); return b ? { b, rate: 1 } : null }
 async function pcm(c, make) { const f = await blobFor(c, make); if (!f) return null; const a = await new OfflineAudioContext(1, 1, SR).decodeAudioData(await f.b.arrayBuffer());
@@ -99,8 +100,10 @@ const editCue = () => { const c = S.cues[cur], t = $('#text').value.replace(/\s*
 function voices() { const P = people().filter(w => !S.cfg.same[w]), opts = speakers || Object.entries(VNAME); const low = x => +x === 0 ? 'そのまま' : +x < 0 ? `${-x} 低く（年上に）` : `${+x} 高く（若く）`;
   $('#voices').replaceChildren(...P.map(w => { const f = el('select', {}, ...opts.map(([i, n]) => el('option', { value: i, textContent: n }))); f.value = S.cfg.voice[w] ?? 16; f.onchange = () => { S.cfg.voice[w] = +f.value; cfgSave() };
     const o = el('span', { textContent: low(S.cfg.pitch[w] || 0) }), p = el('input', { type: 'range', min: -4, max: 3, step: .2 }); p.value = S.cfg.pitch[w] || 0; p.oninput = () => { o.textContent = low(p.value); S.cfg.pitch[w] = +p.value; cfgSave() };
+    const so = el('span'), sr = el('input', { type: 'range', min: .7, max: 1.6, step: .05 }), sshow = () => { sr.value = voiceOf({ who: w }).speed; so.textContent = voiceOf({ who: w }).speed + '倍' }; sshow(); sr.oninput = () => { S.cfg.rate[w] = +sr.value; so.textContent = sr.value + '倍'; cfgSave() };
+    f.addEventListener('change', sshow);
     const t = el('button', { textContent: '試しに聞く', hidden: !live }); t.onclick = safe(async () => { t.disabled = true; try { actx().resume(); const c = S.cues.filter(c => c.who === w).sort((a, b) => Math.abs(a.text.length - 28) - Math.abs(b.text.length - 28))[0]; await play(await pcm(c, true)) } finally { t.disabled = false } });
-    const also = Object.keys(S.cfg.same).filter(k => S.cfg.same[k] === w); return el('div', { className: 'vc' }, el('b', { textContent: w + (also.length ? `（${also.join('・')}も同じ声）` : '') }), el('label', {}, '声', f), el('label', { hidden: !live }, '高さ：', o, p), t) })) }
+    const also = Object.keys(S.cfg.same).filter(k => S.cfg.same[k] === w); return el('div', { className: 'vc' }, el('b', { textContent: w + (also.length ? `（${also.join('・')}も同じ声）` : '') }), el('label', {}, '声', f), el('label', { hidden: !live }, '高さ：', o, p), el('label', { hidden: !live }, '速さ：', so, sr), t) })) }
 const cfgSave = () => later('cfg', () => put('cfg', S.cfg));
 async function checks() { const miss = ids().filter(i => i !== '00' && !S.have[i] && S.cues.some(c => c.shot.startsWith(i))); let nv = 0; const K = new Set(await idb.keys().catch(() => [])); S.cues.forEach(c => { if (!K.has(keyOf(c)) && !K.has(wavKey(c))) nv++ }); const L = [];
   if (miss.length) L.push(el('li', { textContent: `画像がまだない（${miss.length}枚）：${miss.join('、')}` })); if (nv) L.push(el('li', { textContent: `声がまだないセリフ：${nv} / ${S.cues.length}` }));
@@ -113,7 +116,7 @@ const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.on
 async function render(limit) {
   if (!('VideoEncoder' in window)) throw Error('このブラウザでは動画を書き出せません。パソコンの最新のChromeで開いてください。'); flush(); abort = false;
   const cues = S.cues.slice(0, limit), parts = []; let pos = 0, prev = null, silent = 0; await document.fonts.ready;
-  for (let i = 0; i < cues.length; i++) { if (abort) return; const c = cues[i]; job(`声をそろえています（${i + 1} / ${cues.length}）`, i / cues.length * .4); let d = await pcm(c, true); if (!d) { silent++; d = new Float32Array(Math.round(c.text.length / 5.8 / S.cfg.speed * SR)) } if (prev !== null) pos += Math.round((prev === c.scene ? S.cfg.gap : S.cfg.sgap) * SR); prev = c.scene; parts.push({ c, d, pos }); pos += d.length } pos += SR;
+  for (let i = 0; i < cues.length; i++) { if (abort) return; const c = cues[i]; job(`声をそろえています（${i + 1} / ${cues.length}）`, i / cues.length * .4); let d = await pcm(c, true); if (!d) { silent++; d = new Float32Array(Math.round(c.text.length / 5.8 / voiceOf(c).speed * SR)) } if (prev !== null) pos += Math.round((prev === c.scene ? S.cfg.gap : S.cfg.sgap) * SR); prev = c.scene; parts.push({ c, d, pos }); pos += d.length } pos += SR;
   const shots = []; for (const { c, d, pos: p } of parts) { const x = split(c.text), n = x.join('').length; let t = p; for (const s of x) { shots.push({ c, s, f: Math.round(t / SR * FPS) }); t += d.length * s.length / n } } shots[0].f = 0; const end = Math.round(pos / SR * FPS);
   const A = { sampleRate: SR, numberOfChannels: 1, bitrate: 160000 }, aac = (await AudioEncoder.isConfigSupported({ ...A, codec: 'mp4a.40.2' }).catch(() => ({}))).supported;
   let V; for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) for (const hw of ['prefer-hardware', 'no-preference']) { const v = { codec, width: W, height: H, bitrate: 5e6, framerate: FPS, latencyMode: 'quality', hardwareAcceleration: hw, avc: { format: 'avc' } }; if (!V && (await VideoEncoder.isConfigSupported(v).catch(() => ({}))).supported) V = v } if (!V) throw Error('このブラウザは動画の圧縮に対応していません。最新のChromeで開いてください。');
@@ -139,7 +142,7 @@ $('#file').onchange = e => up(pick, e.target.files[0]); $('#prev').onclick = () 
 $('#text').oninput = $('#who').onchange = $('#im').onchange = $('#sh').onchange = editCue;
 $('#src').onclick = e => { const r = $('#srcimg').getBoundingClientRect(); setCrop(v => { v[0] = (e.clientX - r.left) / r.width; v[1] = (e.clientY - r.top) / r.height }) }; $('#zoom').oninput = () => setCrop(v => v[2] = +$('#zoom').value); addEventListener('resize', () => S.tab === 'cut' && box());
 $('#play').onclick = safe(async () => { actx().resume(); const d = await pcm(S.cues[cur], true); if (!d) throw Error('このセリフの声はまだありません。「声と読み」で声を入れてください。'); await play(d) });
-for (const k of ['speed', 'gap', 'sgap']) $('#' + k).onchange = e => { const v = +e.target.value, [a, b] = { speed: [.5, 2], gap: [0, 5], sgap: [0, 10] }[k]; if (!(v >= a && v <= b)) { msg(`${a}から${b}の数字を入れてください。`); e.target.value = S.cfg[k]; return } msg(); S.cfg[k] = v; cfgSave() };
+for (const k of ['speed', 'gap', 'sgap']) $('#' + k).onchange = e => { const v = +e.target.value, [a, b] = { speed: [.5, 2], gap: [0, 5], sgap: [0, 10] }[k]; if (!(v >= a && v <= b)) { msg(`${a}から${b}の数字を入れてください。`); e.target.value = S.cfg[k]; return } msg(); S.cfg[k] = v; cfgSave(); voices() };
 $('#read').oninput = () => { const R = {}; let bad = ''; for (const l of $('#read').value.split('\n')) { if (!l.trim()) continue; const i = l.indexOf('='); if (i < 1 || !l.slice(i + 1).trim()) { bad = l; continue } R[l.slice(0, i).trim()] = l.slice(i + 1).trim() } S.read = R; later('read', () => { msg(bad ? '読み辞書で書きかけの行があります：' + bad : ''); put('read', R) }, 900) };
 $('#retry').onclick = connect; $('#vvtxt').onclick = safe(() => saveFile('VOICEVOX_' + fname() + '.txt', new Blob([S.cues.map(c => { const i = voiceOf(c).id; return `${(speakers || []).find(x => x[0] === i)?.[1] || VNAME[i]},${reading(c.text).replace(/,/g, '、')}` }).join('\n')], { type: 'text/plain' })));
 const takeWavs = safe(async fs => { const W = [...fs].filter(f => /\.wav$/i.test(f.name)); if (!W.length) throw Error('WAVファイルを入れてください。'); let n = 0; const ng = []; for (const f of W) { const m = f.name.match(/^0*(\d+)/), c = m && S.cues[m[1] - 1]; if (c) { await idb.set(wavKey(c), f.slice(0, f.size, 'audio/wav')); n++ } else ng.push(f.name) } await checks(); $('#vvstate').textContent = `声を${n}個入れました（セリフは全部で${S.cues.length}個）。`; if (ng.length) throw Error(`番号が分からず入れられなかったファイル：${ng.slice(0, 3).join('、')}`) });
