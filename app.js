@@ -229,7 +229,8 @@ const openWork = safe(async f => { if (!loaded) throw Error('読み込みが終�
   if (d.update && !db && S.meta && S.meta.name === d.meta.name) { // 同じ話の更新：自分で直したセリフ・声・絵は残す
     if (!confirm('絵の一覧と割り当てを新しくします。直したセリフ、声の設定、入れた絵はそのまま残ります。更新しますか？')) return; flush(); await Promise.all(Object.values(queue));
     const rows = {}; for (const k of await idb.keys()) if (k.startsWith('work/')) rows[k.slice(5)] = await idb.get(k);
-    const old = rows.base.cues; d.cues.forEach((c, n) => { const e = rows['cue-' + n]; if (e && old[n] && e.shot === old[n].shot) e.shot = c.shot }); rows.base = { meta: d.meta, cues: d.cues.map((c, n) => ({ n, scene: c.scene || '', who: c.who, text: c.text, shot: c.shot, ...(c.st && { st: c.st }) })) };
+    const old = rows.base.cues; const ed = []; for (const k of Object.keys(rows)) if (k.startsWith('cue-')) { const o = old[+k.slice(4)]; if (o && rows[k]) ed.push([o, rows[k]]); delete rows[k] } // 直したセリフは、番号ではなく元の文で探して移す
+    const used2 = new Set(); for (const [o, e] of ed) { const c = d.cues.map((c, n) => [c, n]).filter(([c, n]) => c.text === o.text && c.who === o.who && !used2.has(n)).sort((x, y) => Math.abs(x[1] - o.n) - Math.abs(y[1] - o.n))[0]; if (!c) continue; used2.add(c[1]); rows['cue-' + c[1]] = { who: e.who, text: e.text, shot: e.shot === o.shot ? c[0].shot : e.shot } } rows.base = { meta: d.meta, cues: d.cues.map((c, n) => ({ n, scene: c.scene || '', who: c.who, text: c.text, shot: c.shot, ...(c.st && { st: c.st }) })) };
     for (const [i, u] of Object.entries(d.img || {})) if (im[i] && /^data:image\/(jpeg|png);base64,/.test(u)) rows['img-' + i] = await (await fetch(u)).blob();
     await idb.swap(rows); location.reload(); return }
   if (S.meta && S.meta.name !== 'mihon' && !confirm('いま開いている作品を、選んだファイルの内容に置き換えます。残したい変更があれば、先に「作品を保存」を押してください。置き換えますか？')) return;
