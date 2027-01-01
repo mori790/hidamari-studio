@@ -22,7 +22,7 @@ main{max-width:1360px;margin:auto;padding:20px 24px 80px}section[hidden]{display
 </style></head><body>
 <header><div class="t"><h1>ひだまり工房</h1><span id="prog">読み込んでいます</span><span id="saved" aria-live="polite"></span><span class="row" style="margin-left:auto"><button id="bk" class="hb">作品を保存</button><button id="rs" class="hb">作品を開く</button></span></div>
 <nav role="tablist" hidden><button role="tab" data-t="img" aria-selected="true">画像</button><button role="tab" data-t="cut">コマとセリフ</button><button role="tab" data-t="voice">声と読み</button><button role="tab" data-t="out">書き出し</button></nav></header>
-<main><div id="msg" role="alert"></div>
+<main><p id="okmsg" role="status" hidden style="background:#e3f1e2;color:#1f4d2a;border-radius:8px;padding:12px 14px;margin:0 0 16px;font-weight:700"></p><div id="msg" role="alert"></div>
 <div id="empty" class="panel" hidden style="padding:28px"><h2>作品ファイルを開いてください</h2><p class="lead">台本と絵が入ったファイル（名前の最後が「_作品.json」）を、ここへドラッグするか、ボタンから選びます。中身はこのブラウザの中だけに保存され、外へは送られません。</p><button class="main" id="first">作品ファイルを選ぶ</button> <button id="sample">動きの見本を開く</button></div>
 <style>#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}.card.over{outline:4px solid var(--gold)}
 .drop{aspect-ratio:16/9;width:100%;border:0;border-radius:0;background:var(--soft);color:var(--sub);padding:0}.drop img{width:100%;height:100%;object-fit:cover;display:block}.b{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}.b h3{margin:0;font-size:16px}.b p{font-size:14px;color:var(--sub);flex:1}</style>
@@ -55,4 +55,4 @@ main{max-width:1360px;margin:auto;padding:20px 24px 80px}section[hidden]{display
 <div id="jobw" hidden style="margin-top:14px"><div id="jobm" aria-live="polite"></div><progress id="jobp" max="1" value="0" style="width:100%;height:18px;accent-color:var(--main)"></progress></div></div>
 <div id="mv" hidden><video id="video" controls style="width:100%;max-width:960px;border-radius:10px;background:#000"></video><p style="margin-top:10px"><button class="main" id="dl">動画を保存</button></p></div></section>
 </main><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="manyf" accept="image/png,image/jpeg,image/webp" multiple hidden><input type="file" id="sef" accept="audio/*,.mp3,.wav" multiple hidden><input type="file" id="wavs" accept=".wav,audio/wav" multiple hidden><input type="file" id="bkf" accept=".json,application/json" hidden>
-<script src="vendor/mp4-muxer.js"></script><script src="app.js?v=20"></script></body></html>
+<script src="vendor/mp4-muxer.js"></script><script src="app.js?v=21"></script></body></html>
