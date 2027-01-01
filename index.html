@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>ひだまり工房</title>
+<meta name="claude:search" content="イラストとセリフを合わせて漫画風の動画を作る制作ツール。絵をカードへドラッグし、コマごとにセリフと寄る位置を直し、人物ごとの声を付け、ブラウザの中でMP4動画に書き出す。漫画動画エディター、紙芝居動画メーカー。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--bg:#f3eee4;--card:#fffdf8;--ink:#2a1d14;--sub:#6d5a4b;--line:#d9cdbb;--main:#7a2f24;--soft:#ecdcc6;--gold:#f0b429;--bad:#8f2d12}
+*{box-sizing:border-box;min-width:0}body{color-scheme:light;margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Hiragino Sans","Noto Sans JP","Noto Sans CJK JP",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}h2{font-size:19px;margin:0 0 6px}p{margin:0}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 16px;cursor:pointer}button:hover{border-color:var(--main)}
+button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:1px}a{color:var(--main)}
+input:not([type=range]),select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+label{display:block;font-size:14px;color:var(--sub)}label>*{color:var(--ink)}
+header{background:#3a2218;color:#fff8ea;padding:12px 24px 0;position:sticky;top:0;z-index:5}header .t{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}h1{font-size:20px;margin:0}header span{font-size:14px;color:#e6d3b8}
+.hb{min-height:36px;background:none;border-color:#8a6a52;color:#fff8ea;font-size:14px;padding:2px 12px}
+nav[hidden]{display:none!important}nav{display:flex;gap:4px;overflow-x:auto;margin-top:6px}nav button{flex:none;background:none;color:#f0e2cb;border:0;border-radius:8px 8px 0 0}nav button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:700}
+main{max-width:1360px;margin:auto;padding:20px 24px 80px}section[hidden]{display:none}.lead{color:var(--sub);max-width:58em;margin-bottom:16px}
+#msg{margin-bottom:14px;padding:10px 14px;border-radius:8px;background:#fbe4da;color:var(--bad)}#msg:empty{display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+@media(max-width:600px){main{padding:16px}header{padding:10px 16px 0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><div class="t"><h1>ひだまり工房</h1><span id="prog">読み込んでいます</span><span id="saved" aria-live="polite"></span><span class="row" style="margin-left:auto"><button id="bk" class="hb">作品を保存</button><button id="rs" class="hb">作品を開く</button></span></div>
+<nav role="tablist" hidden><button role="tab" data-t="img" aria-selected="true">画像</button><button role="tab" data-t="cut">コマとセリフ</button><button role="tab" data-t="voice">声と読み</button><button role="tab" data-t="out">書き出し</button></nav></header>
+<main><div id="msg" role="alert"></div>
+<div id="empty" class="panel" hidden style="padding:28px"><h2>作品ファイルを開いてください</h2><p class="lead">台本と絵が入ったファイル（名前の最後が「_作品.json」）を、ここへドラッグするか、ボタンから選びます。中身はこのブラウザの中だけに保存され、外へは送られません。</p><button class="main" id="first">作品ファイルを選ぶ</button></div>
+<style>#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}.card.over{outline:4px solid var(--gold)}
+.drop{aspect-ratio:16/9;width:100%;border:0;border-radius:0;background:var(--soft);color:var(--sub);padding:0}.drop img{width:100%;height:100%;object-fit:cover;display:block}.b{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}.b h3{margin:0;font-size:16px}.b p{font-size:14px;color:var(--sub);flex:1}</style>
+<section id="img"><p class="lead">「指示をコピー」してGeminiに貼り、できた絵をカードへドラッグします。「00 人物の基準画」の絵も毎回いっしょに渡すと、顔がそろいます。</p><div id="cards"></div></section>
+<style>.two{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;align-items:start}#list{background:var(--card);border:1px solid var(--line);border-radius:10px;height:calc(100vh - 170px);overflow:auto}#list h3{margin:0;padding:8px 14px;background:var(--soft);font-size:14px;position:sticky;top:0}
+#list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee4d4;border-radius:0;font-size:15px;min-height:0}#list button[aria-current=true]{background:var(--soft);font-weight:700}#list small{color:var(--sub);margin-right:8px;font-size:13px}
+#cv{width:100%;aspect-ratio:16/9;display:block;border-radius:8px;background:#333}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:12px}
+#src{position:relative;display:inline-block;max-width:100%;cursor:crosshair;line-height:0;overflow:hidden;border-radius:6px}#src img{max-width:100%;max-height:320px}#box{position:absolute;border:3px solid var(--gold);box-shadow:0 0 0 9999px #0007;pointer-events:none}@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}#list{height:280px}}</style>
+<section id="cut" hidden><div class="two"><div id="list"></div><div>
+<div class="panel"><canvas id="cv" width="1920" height="1080" aria-label="選んだコマの完成見本"></canvas><div class="row" style="margin-top:12px"><button id="prev">前へ</button><button id="next">次へ</button><button id="play">声を聞く</button></div></div>
+<div class="panel"><label>セリフ<textarea id="text" rows="3"></textarea></label><div class="grid"><label>話す人<select id="who"></select></label><label>絵<select id="im"></select></label><label>見せ方<select id="sh"><option value="W">全体</option><option value="L">左に寄る</option><option value="R">右に寄る</option><option value="C">中央に寄る</option></select></label></div><p class="lead" style="margin:10px 0 0">変更は自動で保存されます。</p></div>
+<div class="panel" id="croppanel"><h2>寄る位置</h2><p class="lead">絵をクリックした所が中心になります。同じ絵・同じ見せ方のコマすべてに効きます。</p><div id="src"><img id="srcimg" alt="元の絵"><div id="box"></div></div><label style="margin-top:10px">寄りの強さ<input type="range" id="zoom" min="1" max="3.5" step="0.05" style="width:100%"></label></div>
+</div></div></section>
+<style>.vc{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}#voices{grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}.vc input{width:100%}ol{margin:0 0 12px;padding-left:1.4em}</style>
+<section id="voice" hidden>
+<div class="panel"><h2>VOICEVOX</h2><p id="vvstate" class="lead">接続を確認しています</p>
+<div id="direct" hidden><button class="main" id="makeall">全員の声をまとめて作る</button></div>
+<div id="manual" hidden><ol><li>「VOICEVOX用の台本を保存」を押す</li><li>VOICEVOXの「ファイル」→「テキスト読み込み」でその台本を開く</li><li>「音声書き出し」で、セリフごとの音声をフォルダへ書き出す</li><li>できたWAVを全部まとめて、下へドラッグする</li></ol>
+<div class="row"><button id="vvtxt">VOICEVOX用の台本を保存</button><button id="wavpick">WAVをまとめて入れる</button><button id="retry">接続をもう一度確認</button></div></div></div>
+<div class="panel"><div class="grid" style="margin-top:0"><label>速さ（1が標準）<input type="number" id="speed" min="0.5" max="2" step="0.05"></label><label>セリフの間（秒）<input type="number" id="gap" min="0" max="5" step="0.05"></label><label>場面の間（秒）<input type="number" id="sgap" min="0" max="10" step="0.1"></label></div></div>
+<div class="panel"><h2>人物ごとの声</h2><div class="grid" id="voices"></div></div>
+<div class="panel"><h2>読み辞書</h2><p class="lead">1行に1つ、「言葉=よみ」で書きます。字幕は変わりません。</p><textarea id="read" rows="10"></textarea></div></section>
+<section id="out" hidden><div class="panel"><h2>書き出し前の確認</h2><ul id="checks" style="margin:0;padding-left:1.3em"></ul></div>
+<div class="panel"><h2>動画にする</h2><p class="lead">このブラウザの中で動画を作ります。終わるまで、このタブを開いたままにしてください。声がまだないセリフは、無音で長さだけ取ります。</p>
+<div class="row"><button id="pv">冒頭12コマだけ試す</button><button class="main" id="go">全編を書き出す</button><button id="stop" hidden>やめる</button></div>
+<div id="jobw" hidden style="margin-top:14px"><div id="jobm" aria-live="polite"></div><progress id="jobp" max="1" value="0" style="width:100%;height:18px;accent-color:var(--main)"></progress></div></div>
+<div id="mv" hidden><video id="video" controls style="width:100%;max-width:960px;border-radius:10px;background:#000"></video><p style="margin-top:10px"><button class="main" id="dl">動画を保存</button></p></div></section>
+</main><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="wavs" accept=".wav,audio/wav" multiple hidden><input type="file" id="bkf" accept=".json,application/json" hidden>
+<script src="vendor/mp4-muxer.js"></script><script src="app.js"></script></body></html>
