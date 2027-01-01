@@ -47,7 +47,7 @@ main{max-width:1360px;margin:auto;padding:20px 24px 80px}section[hidden]{display
 <div class="row"><button id="vvtxt">VOICEVOX用の台本を保存</button><button id="wavpick">WAVをまとめて入れる</button><button id="retry">接続をもう一度確認</button></div></div></div>
 <div class="panel"><div class="grid" style="margin-top:0"><label id="spd">全体の速さ（1が標準）<input type="number" id="speed" min="0.5" max="2" step="0.05"></label><label>セリフの間（秒）<input type="number" id="gap" min="0" max="5" step="0.05"></label><label>場面の間（秒）<input type="number" id="sgap" min="0" max="10" step="0.1"></label></div></div>
 <div class="panel"><h2>人物ごとの声</h2><div class="grid" id="voices"></div></div>
-<div class="panel sg" id="sebox"><h2>効果音</h2><p class="lead">「効果音ラボ」で同じ名前の音を保存し、まとめてこの枠へドラッグします。一度入れれば、次の動画でも使えます。</p><div class="grid" id="ses" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))"></div><div class="row" style="margin-top:12px"><button id="sepick">音をまとめて入れる</button></div></div>
+<div class="panel sg" id="sebox"><h2>効果音</h2><p class="lead">効果音ラボで、音の名前の右にある青い「DL」を押して保存します（名前を押すと、音が鳴るだけです）。保存したファイルを、まとめてこの枠へドラッグするか、各音の「ファイルを選ぶ」で入れます。最初の1回だけです。</p><p id="semsg" role="status" style="margin-bottom:10px;font-weight:700"></p><div class="grid" id="ses" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))"></div><div class="row" style="margin-top:12px"><button id="sepick">音をまとめて入れる</button></div></div>
 <div class="panel"><h2>読み辞書</h2><p class="lead">1行に1つ、「言葉=よみ」で書きます。字幕は変わりません。</p><textarea id="read" rows="10"></textarea></div></section>
 <section id="out" hidden><div class="panel"><h2>書き出し前の確認</h2><ul id="checks" style="margin:0;padding-left:1.3em"></ul></div>
 <div class="panel"><h2>動画にする</h2><p class="lead">このブラウザの中で動画を作ります。終わるまで、このタブを開いたままにしてください。声がまだないセリフは、無音で長さだけ取ります。</p>
@@ -55,4 +55,4 @@ main{max-width:1360px;margin:auto;padding:20px 24px 80px}section[hidden]{display
 <div id="jobw" hidden style="margin-top:14px"><div id="jobm" aria-live="polite"></div><progress id="jobp" max="1" value="0" style="width:100%;height:18px;accent-color:var(--main)"></progress></div></div>
 <div id="mv" hidden><video id="video" controls style="width:100%;max-width:960px;border-radius:10px;background:#000"></video><p style="margin-top:10px"><button class="main" id="dl">動画を保存</button></p></div></section>
 </main><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="manyf" accept="image/png,image/jpeg,image/webp" multiple hidden><input type="file" id="sef" accept="audio/*,.mp3,.wav" multiple hidden><input type="file" id="wavs" accept=".wav,audio/wav" multiple hidden><input type="file" id="bkf" accept=".json,application/json" hidden>
-<script src="vendor/mp4-muxer.js"></script><script src="app.js?v=11"></script></body></html>
+<script src="vendor/mp4-muxer.js"></script><script src="app.js?v=12"></script></body></html>
