@@ -206,6 +206,7 @@ const choose = () => { $('#bkf').value = ''; $('#bkf').click() }; $('#rs').oncli
 $('#bkf').onchange = e => openWork(e.target.files[0]); $('#empty').ondragover = e => e.preventDefault(); $('#empty').ondrop = e => { e.preventDefault(); openWork(e.dataTransfer.files[0]) };
 const openWork = safe(async f => { if (!loaded) throw Error('読み込みが終わってから操作してください'); let d; try { d = JSON.parse(await f.text()) } catch { throw Error('作品ファイルを読めませんでした。') }
   const im = d?.meta?.images; if (d?.app !== 'hidamari' || ![2, 3].includes(d.v) || !im || !Array.isArray(d.cues) || !d.cues.length || !d.cues.every(c => c.who && c.text && /^\d\d[WLRC]$/.test(c.shot) && im[c.shot.slice(0, 2)])) throw Error('ひだまり工房の作品ファイルではありません。');
+  if (d.se && !db) for (const [k, u] of Object.entries(d.se)) if (SE[k] && /^data:audio\//.test(u)) { await idb.set('se/' + k, await (await fetch(u)).blob()); delete seBuf[k] } // 手元の作品ファイルに入れた効果音
   if (d.update && !db && S.meta && S.meta.name === d.meta.name) { // 同じ話の更新：自分で直したセリフ・声・絵は残す
     if (!confirm('絵の一覧と割り当てを新しくします。直したセリフ、声の設定、入れた絵はそのまま残ります。更新しますか？')) return; flush(); await Promise.all(Object.values(queue));
     const rows = {}; for (const k of await idb.keys()) if (k.startsWith('work/')) rows[k.slice(5)] = await idb.get(k);
