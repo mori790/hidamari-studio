@@ -76,11 +76,13 @@ async function draw(x, c, text, t = 9, D = 0) { if (c.st) return stage(x, c, tex
 // ---------- 声 ----------
 let ac; const actx = () => ac ||= new AudioContext({ sampleRate: SR });
 const voiceOf = c => { const w = S.cfg.same[c.who] || c.who, id = S.cfg.voice[w] ?? 16; return { id, pitch: +(S.cfg.pitch[w] || 0), speed: +(S.cfg.rate[w] ?? (MALE.has(id) ? (S.cfg.speed * .84).toFixed(2) : S.cfg.speed)) } };
-const keyOf = c => { const v = voiceOf(c); return 'vv/' + JSON.stringify([v.id, v.pitch, v.speed, reading(c.text)]) };
+// テンポ：話す速さ、句読点の間、セリフの間、場面の間にかける倍率
+const TEMPO = [{ s: 1, p: 1, g: 1, sg: 1 }, { s: 1.08, p: .55, g: .45, sg: .5 }, { s: 1.17, p: .4, g: .2, sg: .35 }], tno = () => +(S.cfg.tempo ?? (isStage() ? 1 : 0)), tp = () => TEMPO[tno()] || TEMPO[0];
+const keyOf = c => { const v = voiceOf(c); return 'vv/' + JSON.stringify([v.id, v.pitch, v.speed, reading(c.text), ...(tno() ? ['t' + tno()] : [])]) };
 const wavKey = c => 'wav/' + c.n + '/' + c.text;
 async function synth(c) { const v = voiceOf(c), k = 2 ** (v.pitch / 12), t = reading(c.text);
   const q = await fetch(`${VV}/audio_query?text=${encodeURIComponent(t)}&speaker=${v.id}`, { method: 'POST' }); if (!q.ok) throw Error('VOICEVOXが読み方を返しませんでした'); const j = await q.json();
-  j.speedScale = v.speed / k; j.prePhonemeLength = j.postPhonemeLength = .05; // kの分は再生速度で戻る
+  j.speedScale = v.speed * tp().s / k; for (const a of j.accent_phrases || []) if (a.pause_mora) a.pause_mora.vowel_length *= tp().p; j.prePhonemeLength = j.postPhonemeLength = .05; // kの分は再生速度で戻る
   const r = await fetch(`${VV}/synthesis?speaker=${v.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) }); if (!r.ok) throw Error('VOICEVOXで声を作れませんでした'); return r.blob() }
 const yk = () => S.cfg.engine === 'yukkuri', presetOf = c => S.cfg.yk?.[S.cfg.same[c.who] || c.who] || 'れいむ', ykKey = c => wavKey(c) + '/' + presetOf(c);
 async function blobFor(c, make) { if (yk()) { const b = await idb.get(ykKey(c)); return b ? { b, rate: 1 } : null } let b = await idb.get(keyOf(c)); if (b) return { b, rate: 2 ** (voiceOf(c).pitch / 12) }; if (make && live) { b = await synth(c); await idb.set(keyOf(c), b); return { b, rate: 2 ** (voiceOf(c).pitch / 12) } } b = await idb.get(wavKey(c)); return b ? { b, rate: 1 } : null }
@@ -163,7 +165,7 @@ const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.on
 async function render(limit) {
   if (!('VideoEncoder' in window)) throw Error('このブラウザでは動画を書き出せません。パソコンの最新のChromeで開いてください。'); flush(); abort = false;
   const cues = S.cues.slice(0, limit), parts = [], fx = []; let pos = 0, prev = null, silent = 0; await document.fonts.ready;
-  for (let i = 0; i < cues.length; i++) { if (abort) return; const c = cues[i]; job(`声をそろえています（${i + 1} / ${cues.length}）`, i / cues.length * .4); let d = await pcm(c, true); if (!d) { silent++; d = new Float32Array(Math.round(c.text.length / 5.8 / voiceOf(c).speed * SR)) } if (prev !== null) pos += Math.round((prev === c.scene ? S.cfg.gap : S.cfg.sgap) * SR); prev = c.scene; parts.push({ c, d, pos }); const e = c.st?.se && await sePcm(c.st.se); if (e) fx.push({ d: e, pos }); pos += d.length } pos += Math.round(SR * 1.5);
+  for (let i = 0; i < cues.length; i++) { if (abort) return; const c = cues[i]; job(`声をそろえています（${i + 1} / ${cues.length}）`, i / cues.length * .4); let d = await pcm(c, true); if (!d) { silent++; d = new Float32Array(Math.round(c.text.length / 5.8 / voiceOf(c).speed / tp().s * SR)) } if (prev !== null) pos += Math.round((prev === c.scene ? S.cfg.gap * tp().g : S.cfg.sgap * tp().sg) * SR); prev = c.scene; parts.push({ c, d, pos }); const e = c.st?.se && await sePcm(c.st.se); if (e) fx.push({ d: e, pos }); pos += d.length } pos += Math.round(SR * 1.5);
   const shots = []; for (const { c, d, pos: p } of parts) { const x = split(c.text), n = x.join('').length; let t = p; for (const s of x) { shots.push({ c, s, f: Math.round(t / SR * FPS), c0: p / SR, D: d.length / SR }); t += d.length * s.length / n } } shots[0].f = 0; const end = Math.round(pos / SR * FPS);
   const A = { sampleRate: SR, numberOfChannels: 1, bitrate: 160000 }, aac = (await AudioEncoder.isConfigSupported({ ...A, codec: 'mp4a.40.2' }).catch(() => ({}))).supported;
   let V; for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) for (const hw of ['prefer-hardware', 'no-preference']) { const v = { codec, width: W, height: H, bitrate: 5e6, framerate: FPS, latencyMode: 'quality', hardwareAcceleration: hw, avc: { format: 'avc' } }; if (!V && (await VideoEncoder.isConfigSupported(v).catch(() => ({}))).supported) V = v } if (!V) throw Error('このブラウザは動画の圧縮に対応していません。最新のChromeで開いてください。');
@@ -192,6 +194,7 @@ $('#base').onclick = safe(async () => { if (!S.have['00']) throw Error('00の絵
 $('#many').onclick = () => { $('#manyf').value = ''; $('#manyf').click() }; $('#manyf').onchange = e => upMany(e.target.files); $('#img').ondragover = e => e.preventDefault(); $('#img').ondrop = e => { e.preventDefault(); upMany(e.dataTransfer.files) };
 $('#src').onclick = e => { const r = $('#srcimg').getBoundingClientRect(); setCrop(v => { v[0] = (e.clientX - r.left) / r.width; v[1] = (e.clientY - r.top) / r.height }) }; $('#zoom').oninput = () => setCrop(v => v[2] = +$('#zoom').value); addEventListener('resize', () => S.tab === 'cut' && box());
 $('#play').onclick = safe(async () => { actx().resume(); const d = await pcmPlay(S.cues[cur]); if (!d) throw Error('このセリフの声はまだありません。「声と読み」で声を入れてください。'); await play(d); if (S.cues[cur].st) animate(d.length / SR).catch(e => msg(e.message)) });
+$('#tempo').onchange = e => { S.cfg.tempo = +e.target.value; cfgSave(); voices(); checks() };
 for (const k of ['speed', 'gap', 'sgap']) $('#' + k).onchange = e => { const v = +e.target.value, [a, b] = { speed: [.5, 2], gap: [0, 5], sgap: [0, 10] }[k]; if (!(v >= a && v <= b)) { msg(`${a}から${b}の数字を入れてください。`); e.target.value = S.cfg[k]; return } msg(); S.cfg[k] = v; cfgSave(); voices() };
 $('#read').oninput = () => { const R = {}; let bad = ''; for (const l of $('#read').value.split('\n')) { if (!l.trim()) continue; const i = l.indexOf('='); if (i < 1 || !l.slice(i + 1).trim()) { bad = l; continue } R[l.slice(0, i).trim()] = l.slice(i + 1).trim() } S.read = R; later('read', () => { msg(bad ? '読み辞書で書きかけの行があります：' + bad : ''); put('read', R) }, 900) };
 $('#retry').onclick = connect; $('#engine').onchange = () => { S.cfg.engine = $('#engine').value; cfgSave(); connect(); checks() };
@@ -236,5 +239,5 @@ $('#go').onclick = start(); $('#pv').onclick = start(12); $('#stop').onclick = (
   S.cues.forEach(c => Object.assign(c, rows['cue-' + c.n] || {})); seed.forEach(i => S.have[i] = `img/${i}.jpg`); for (const i of ids()) { const v = rows['img-' + i]; if (v) S.have[i] = v instanceof Blob ? URL.createObjectURL(v) : '/_blob/' + v }
   $('nav').hidden = false; if (meta.name === 'mihon' && location.hash === '#mihon') { history.replaceState(null, '', location.pathname); $('#sample').click(); return } // 見本を最新に
   $('#who').replaceChildren(...people().map(w => el('option', { textContent: w }))); $('#im').replaceChildren(...ids().filter(i => i !== '00').map(i => el('option', { value: i, textContent: `${i} ${meta.images[i].t}` })));
-  for (const k of ['speed', 'gap', 'sgap']) $('#' + k).value = S.cfg[k]; $('#read').value = Object.entries(S.read).map(x => x.join('=')).join('\n'); cards(); list(); tab('img'); loadSrc(); connect(); seUI(); if (!db) navigator.storage?.persist?.();
+  $('#tempo').value = tno();  for (const k of ['speed', 'gap', 'sgap']) $('#' + k).value = S.cfg[k]; $('#read').value = Object.entries(S.read).map(x => x.join('=')).join('\n'); cards(); list(); tab('img'); loadSrc(); connect(); seUI(); if (!db) navigator.storage?.persist?.();
 } catch (e) { $('#prog').textContent = ''; msg(e.message) } })();

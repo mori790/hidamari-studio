@@ -51,8 +51,8 @@ main{max-width:1360px;margin:auto;padding:20px 24px 80px}section[hidden]{display
 <div class="panel"><h2>読み辞書</h2><p class="lead">1行に1つ、「言葉=よみ」で書きます。字幕は変わりません。</p><textarea id="read" rows="10"></textarea></div></section>
 <section id="out" hidden><div class="panel"><h2>書き出し前の確認</h2><ul id="checks" style="margin:0;padding-left:1.3em"></ul></div>
 <div class="panel"><h2>動画にする</h2><p class="lead">このブラウザの中で動画を作ります。終わるまで、このタブを開いたままにしてください。声がまだないセリフは、無音で長さだけ取ります。</p>
-<div class="row"><button id="pv">冒頭12コマだけ試す</button><button class="main" id="go">全編を書き出す</button><button id="stop" hidden>やめる</button></div>
+<label style="display:block;max-width:320px;margin-bottom:12px">テンポ<select id="tempo"><option value="0">ゆったり</option><option value="1">少し速い</option><option value="2">速い</option></select></label><div class="row"><button id="pv">冒頭12コマだけ試す</button><button class="main" id="go">全編を書き出す</button><button id="stop" hidden>やめる</button></div>
 <div id="jobw" hidden style="margin-top:14px"><div id="jobm" aria-live="polite"></div><progress id="jobp" max="1" value="0" style="width:100%;height:18px;accent-color:var(--main)"></progress></div></div>
 <div id="mv" hidden><video id="video" controls style="width:100%;max-width:960px;border-radius:10px;background:#000"></video><p style="margin-top:10px"><button class="main" id="dl">動画を保存</button></p></div></section>
 </main><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="manyf" accept="image/png,image/jpeg,image/webp" multiple hidden><input type="file" id="sef" accept="audio/*,.mp3,.wav" multiple hidden><input type="file" id="wavs" accept=".wav,audio/wav" multiple hidden><input type="file" id="bkf" accept=".json,application/json" hidden>
-<script src="vendor/mp4-muxer.js"></script><script src="app.js?v=17"></script></body></html>
+<script src="vendor/mp4-muxer.js"></script><script src="app.js?v=18"></script></body></html>
