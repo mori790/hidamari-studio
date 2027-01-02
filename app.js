@@ -289,6 +289,7 @@ const openWork = safe(async f => { if (!loaded) throw Error('読み込みが終�
     const rows = {}; for (const k of await idb.keys()) if (k.startsWith('work/')) rows[k.slice(5)] = await idb.get(k);
     const old = rows.base.cues; const ed = []; for (const k of Object.keys(rows)) if (k.startsWith('cue-')) { const o = old[+k.slice(4)]; if (o && rows[k]) ed.push([o, rows[k]]); delete rows[k] } // 直したセリフは、番号ではなく元の文で探して移す
     const used2 = new Set(); for (const [o, e] of ed) { const c = d.cues.map((c, n) => [c, n]).filter(([c, n]) => c.text === o.text && c.who === o.who && !used2.has(n)).sort((x, y) => Math.abs(x[1] - o.n) - Math.abs(y[1] - o.n))[0]; if (!c) continue; used2.add(c[1]); rows['cue-' + c[1]] = { who: e.who, text: e.text, shot: e.shot === o.shot ? c[0].shot : e.shot } } rows.base = { meta: d.meta, cues: d.cues.map((c, n) => ({ n, scene: c.scene || '', who: c.who, text: c.text, shot: c.shot, ...(c.st && { st: c.st }) })) };
+    if (d.setVoice && d.cfg?.yk) rows.cfg = { ...rows.cfg, engine: d.cfg.engine, yk: d.cfg.yk };
     for (const [i, u] of Object.entries(d.img || {})) if (im[i] && /^data:image\/(jpeg|png);base64,/.test(u)) rows['img-' + i] = await (await fetch(u)).blob();
     await idb.swap(rows); opened(d); location.reload(); return }
   if (S.meta && S.meta.name !== 'mihon' && !await ask('いま開いている作品を、選んだファイルの内容に置き換えます。残したい変更があれば、先に「作品を保存」を押してください。', '置き換える')) return; say('作品ファイルを読み込んでいます。そのままお待ちください。');
