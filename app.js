@@ -295,12 +295,13 @@ const openWork = safe(async f => { if (!loaded) throw Error('読み込みが終�
   const im = d?.meta?.images; if (d?.app !== 'hidamari' || ![2, 3].includes(d.v) || !im || !Array.isArray(d.cues) || !d.cues.length || !d.cues.every(c => c.who && c.text && /^\d\d[WLRC]$/.test(c.shot) && im[c.shot.slice(0, 2)])) throw Error('ひだまり工房の作品ファイルではありません。');
   if (!db) for (const [i, v] of Object.entries(im)) if (/^data:image\//.test(v.src || '')) { (d.img ||= {})[i] ??= v.src; delete v.src } // 作品ファイルに入れた絵
   if (d.se && !db) for (const [k, u] of Object.entries(d.se)) if (SE[k] && /^data:audio\//.test(u)) { await idb.set('se/' + k, await (await fetch(u)).blob()); delete seBuf[k] } // 手元の作品ファイルに入れた効果音
+  if (d.voice && !db) { say('作品ファイルの声を読み込んでいます。そのままお待ちください。'); for (const [k, u] of Object.entries(d.voice)) if (k.startsWith('wav/') && /^data:audio\//.test(u)) await idb.set(k, await (await fetch(u)).blob()) } // 作品ファイルに入れた声
   if (d.update && !db && S.meta && S.meta.name === d.meta.name) { // 同じ話の更新：自分で直したセリフ・声・絵は残す
     say('作品ファイルを読み込んでいます。そのままお待ちください。'); flush(); await Promise.all(Object.values(queue));
     const rows = {}; for (const k of await idb.keys()) if (k.startsWith('work/')) rows[k.slice(5)] = await idb.get(k);
     const old = rows.base.cues; const ed = []; for (const k of Object.keys(rows)) if (k.startsWith('cue-')) { const o = old[+k.slice(4)]; if (o && rows[k]) ed.push([o, rows[k]]); delete rows[k] } // 直したセリフは、番号ではなく元の文で探して移す
     const used2 = new Set(); for (const [o, e] of ed) { const c = d.cues.map((c, n) => [c, n]).filter(([c, n]) => c.text === o.text && c.who === o.who && !used2.has(n)).sort((x, y) => Math.abs(x[1] - o.n) - Math.abs(y[1] - o.n))[0]; if (!c) continue; used2.add(c[1]); rows['cue-' + c[1]] = { who: e.who, text: e.text, shot: e.shot === o.shot ? c[0].shot : e.shot } } rows.base = { meta: d.meta, cues: d.cues.map((c, n) => ({ n, scene: c.scene || '', who: c.who, text: c.text, shot: c.shot, ...(c.st && { st: c.st }) })) };
-    if (d.setVoice && d.cfg?.yk) rows.cfg = { ...rows.cfg, engine: d.cfg.engine, yk: d.cfg.yk, ykp: d.cfg.ykp || {} };
+    if (d.setVoice && d.cfg?.yk) rows.cfg = { ...rows.cfg, engine: d.cfg.engine, yk: d.cfg.yk, ykp: d.cfg.ykp || {}, yks: d.cfg.yks || {} };
     for (const [i, u] of Object.entries(d.img || {})) if (im[i] && /^data:image\/(jpeg|png);base64,/.test(u)) rows['img-' + i] = await (await fetch(u)).blob();
     await idb.swap(rows); opened(d); location.reload(); return }
   if (S.meta && S.meta.name !== 'mihon' && !await ask('いま開いている作品を、選んだファイルの内容に置き換えます。残したい変更があれば、先に「作品を保存」を押してください。', '置き換える')) return; say('作品ファイルを読み込んでいます。そのままお待ちください。');
